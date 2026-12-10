@@ -1,6 +1,7 @@
 # AERIE
 
 **Status: early development — a working prototype, not a daily driver.**
+The plan to 1.0 is in [docs/roadmap.md](docs/roadmap.md).
 
 AERIE is a Windows-first browser built on Microsoft WebView2. It starts from
 **Search**, the open-source browser for macOS by
@@ -8,16 +9,17 @@ AERIE is a Windows-first browser built on Microsoft WebView2. It starts from
 out of the way, one field, no account, no telemetry — reimplemented for Windows
 in C#/.NET.
 
-This repository currently holds the inherited **Search for Windows** prototype.
-The AERIE name is new; the application still builds as `AERIE.exe`, with the
-original namespaces and file layout, while the identity and architecture are
-being established.
+This repository holds the former **Search for Windows** prototype, now AERIE.
+The binary, namespaces, settings folder and installer are AERIE's; the code
+still follows the inherited port's layout while the architecture is being
+established.
 
 ![AERIE code audit treemap](docs/windows-port-audit.svg)
 
-*Audit of the current prototype — 63 findings: **58 fixed (92%)**, no blockers,
-no majors, 1 minor. Section percentages show how much of each area is fixed.
-Tiles are coloured by severity and sized by impact; the full map is
+*Audit of the current prototype — 63 findings: **59 fixed (94%)**, no blockers,
+no majors, 3 informational notes and 1 accepted risk (unsigned releases).
+Section percentages show how much of each area is fixed. Tiles are coloured by
+severity and sized by impact; the full map is
 [docs/windows-port-audit.svg](docs/windows-port-audit.svg).*
 
 ## What works today
@@ -27,23 +29,27 @@ Tiles are coloured by severity and sized by impact; the full map is
 - Reading mode, element hiding, network-level ad blocking
 - History, settings, private tabs, spaces with their own sign-ins
 - Chrome extensions through WebView2's extension support
-- An optional experimental WebKit engine (Playwright's WinCairo build)
 
 ## Known issues
 
-The audit found 63 issues; **58 are fixed (92%), with no blockers and no majors
-left.** One minor remains: release signing waits for a certificate.
+The audit found 63 issues; **59 are fixed (94%), with no blockers and no majors
+left.** Three findings are informational, and one is accepted: **1.0 ships
+unsigned**, so Windows SmartScreen will warn until a code-signing certificate is
+bought.
 
 The largest remaining items:
 
-- **Signing** — CI signs every executable and the installer when
-  `WINDOWS_CERT_BASE64` and `WINDOWS_CERT_PASSWORD` are set as repository
-  secrets; without them the release is unsigned.
-- **Interaction tests** — CI has a UIA startup smoke; typing and key handling
-  are still checked by hand.
+- **Unsigned releases** — accepted for 1.0. Every executable and the installer
+  are signed only when `WINDOWS_CERT_BASE64` and `WINDOWS_CERT_PASSWORD` are set
+  as repository secrets; otherwise Windows shows "More info → Run anyway".
+- **Interaction tests** — CI runs a UIA startup smoke and an interaction suite
+  (address field, Ctrl+L/T/W/K, Ctrl+Tab, F5, find, downloads, a notification
+  permission prompt, private tabs, session restore). High contrast follows the
+  Windows palette; a 200% scaling and screen-reader pass is still manual.
 - **Distribution** — a per-user installer is built; there is no auto-update yet.
-- **WebKit passwords** — WebKit is an optional engine and does not save
-  passwords; password saving is a WebView2 feature.
+- **WebKit** — not built or shipped. The source remains, but the Playwright
+  WinCairo build crashed with a native access violation on a real page;
+  fixing that is a native-engine project, not a 1.0 task.
 
 Fixed in this batch, each verified against the running build:
 
@@ -114,15 +120,16 @@ Fixed in this batch, each verified against the running build:
   the WebKit extension host stays disabled, but safe if it is ever re-enabled.
 - **Extension popups** — focused when they open, and a 300 ms grace stops the
   activation bounce from closing them immediately.
-- **CI and packaging** — the WebKit archive's SHA-256 is pinned and verified,
-  its LGPL/BSD texts ship under `THIRD-PARTY-LICENSES/`, releases wait for the
-  memory benchmark, and every build runs a UIA smoke: window, page title,
-  accessible buttons, and an empty `errors.log`.
+- **CI and packaging** — releases wait for the memory benchmark, and every
+  build runs a UIA smoke plus an interaction suite: window, page title,
+  accessible buttons, the address field, shortcuts, downloads, a permission
+  prompt, private tabs, session restore and an empty `errors.log`.
 - **Lifecycle** — page-init failures are visible, links arriving during startup
   are queued, and DevTools are off in release unless enabled in settings.
 - **Accessibility** — every button, tab, pin and toggle is now Tab-reachable,
   activates with Enter or Space, shows a focus glow, and exposes a real UIA
   Button with an Invoke pattern (checked through the accessibility tree).
+  High contrast follows the Windows palette.
 - **CRX3** — the signature and extension id are verified over the signed
   header and archive before anything is unpacked; tampered, wrong-id, CRX2 and
   zip-traversal packages are rejected (108 tests).
@@ -135,7 +142,7 @@ Fixed in this batch, each verified against the running build:
 - **Cosmetic blocking** — the ad-slot CSS is emitted one rule per selector, so
   one selector the engine stops understanding cannot disable the rest.
 - **CI** — the benchmark job now fails when the WebView2 run crashes or writes
-  no report, and the WebKit archive is checked for `WebKit2.dll`.
+  no report.
 
 ## Building
 
@@ -151,19 +158,32 @@ dotnet publish src/AERIE -c Release -r win-x64 --self-contained false -p:Publish
 Run `out\AERIE.exe`. The framework-dependent build needs the .NET 8 Desktop
 Runtime; a self-contained build is available with `--self-contained true`.
 
+CI also runs a UIA startup smoke and the interaction suite in
+`tools/interaction.ps1`: the address field, Ctrl+L/T/W/K, Ctrl+Tab, F5, Find,
+the tab switcher, a download through the Save dialog, a notification
+permission prompt, private-tab isolation and session restore.
+
+## Troubleshooting
+
+`errors.log` in the settings folder (`%LOCALAPPDATA%\AERIE`, or the `--data`
+folder) keeps managed exceptions; it is rotated to `errors.log.old` at 1 MB.
+`--trace` writes `trace.log` step by step, and `--bench` always does. A hard
+native crash is collected as a Windows Error Reporting dump by the CI benchmark
+job; locally, enable WER LocalDumps for `AERIE.exe` if you need one.
+
 ## A note on the name and icon
 
-The binary (`AERIE.exe`), namespaces, settings folder (`%LOCALAPPDATA%\AERIE`)
-and installer are AERIE's. On first start, an existing `Search` profile is moved
-across. The application icon is still the original Search icon until the AERIE
-brand asset is cut from the logo sheet.
+The binary (`AERIE.exe`), namespaces, settings folder (`%LOCALAPPDATA%\AERIE`),
+installer and the feather icon are AERIE's. On first start, an existing `Search`
+profile is moved across.
 
 ## Attribution
 
 Search for Mac is by [Office Commun](https://officecommun.com), MIT-licensed —
 see [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 AERIE is an independent, unofficial Windows implementation; it is not affiliated
-with or endorsed by Office Commun. "Search" and its icon remain Office Commun's.
+with or endorsed by Office Commun. "Search" remains Office Commun's name; the
+AERIE feather icon is AERIE's own.
 
 The inherited port's own notes — feature table, memory measurements, WebKit
 caveats — are kept in [docs/port-README.md](docs/port-README.md).

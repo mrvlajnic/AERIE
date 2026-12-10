@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -29,7 +30,10 @@ static class Theme
     {
         SystemEvents.UserPreferenceChanged += (_, e) =>
         {
-            if (Look == "system" && e.Category == UserPreferenceCategory.General)
+            // High contrast must be honoured even when the user picked light or
+            // dark; the system palette wins.
+            if (e.Category == UserPreferenceCategory.Accessibility ||
+                (Look == "system" && e.Category == UserPreferenceCategory.General))
                 System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => Apply(Look));
         };
         Apply("system");
@@ -50,6 +54,33 @@ static class Theme
         Look = look;
         bool dark = look == "dark" || (look == "system" && SystemDark());
         Dark = dark;
+        if (SystemParameters.HighContrast)
+        {
+            // Let Windows supply the palette. The custom greys are a design
+            // choice; a high-contrast user needs contrast, not branding.
+            GroundColor = SystemColors.WindowColor;
+            FrameColor = SystemColors.WindowColor;
+            InkColor = SystemColors.WindowTextColor;
+            Ground = B(GroundColor);
+            Ink = B(InkColor);
+            Muted = B(SystemColors.GrayTextColor);
+            Faint = B(SystemColors.ControlDarkColor);
+            Hairline = B(SystemColors.ControlDarkColor);
+            Wash = B(SystemColors.ControlColor);
+            PinLive = B(SystemColors.ControlLightColor);
+            Hover = B(SystemColors.ControlLightColor);
+            Frame = B(FrameColor);
+            SideWash = B(SystemColors.ControlColor);
+            SideHover = B(SystemColors.ControlLightColor);
+            SideTile = B(SystemColors.ControlColor);
+            SidePinLive = B(SystemColors.ControlLightColor);
+            Safe = B(SystemColors.WindowTextColor);
+            Unsafe = B(SystemColors.WindowTextColor);
+            Accent = B(SystemColors.HighlightColor);
+            Shade = B(SystemColors.ControlDarkColor);
+            Changed?.Invoke();
+            return;
+        }
         GroundColor = Grey(1.0, 0.11);
         FrameColor = Grey(0.955, 0.075);
         InkColor = Grey(0.09, 0.93);

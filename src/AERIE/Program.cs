@@ -37,23 +37,36 @@ static class Program
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         app.DispatcherUnhandledException += (_, e) =>
         {
-            try
-            {
-                var log = Path.Combine(Store.Folder, "errors.log");
-                // Bound the log: a failing paint loop must not fill the disk.
-                if (File.Exists(log) && new FileInfo(log).Length > 1_000_000) File.Move(log, log + ".old", true);
-                File.AppendAllText(log, $"{DateTime.Now:u} {e.Exception}\n\n");
-            }
-            catch { }
+            LogCrash(e.Exception);
             e.Handled = true;
             try { (Application.Current?.MainWindow as BrowserWindow)?.Toast("Something went wrong — details in errors.log"); } catch { }
 #if DEBUG
             System.Diagnostics.Debugger.Break();
 #endif
         };
+        // A background thread can bring the process down without reaching the
+        // dispatcher; keep its exception too. Native crashes still go to WER.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash(e.ExceptionObject);
         var window = new BrowserWindow(args);
         Listen(window, pipe);
         return app.Run(window);
+    }
+
+    static readonly object crashGate = new();
+
+    static void LogCrash(object error)
+    {
+        lock (crashGate)
+        {
+            try
+            {
+                var log = Path.Combine(Store.Folder, "errors.log");
+                // Bound the log: a failing paint loop must not fill the disk.
+                if (File.Exists(log) && new FileInfo(log).Length > 1_000_000) File.Move(log, log + ".old", true);
+                File.AppendAllText(log, $"{DateTime.Now:u} {error}\n\n");
+            }
+            catch { }
+        }
     }
 
     static void Listen(BrowserWindow window, string pipe)

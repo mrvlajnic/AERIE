@@ -7,12 +7,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-env:
-  # WebKit for Windows: the WinCairo build Playwright publishes, pinned by
-  # revision and by the SHA-256 of the archive itself.
-  WEBKIT_REVISION: "2395"
-  WEBKIT_SHA256: "9707661aeefebffe464ba471e81149b330f242efdb2101c6bc288f4fe9da35f6"
-
 jobs:
   build:
     runs-on: windows-latest
@@ -50,6 +44,12 @@ jobs:
           $data = Join-Path $env:RUNNER_TEMP "smoke"
           ./tools/smoke.ps1 -Exe "out/win-x64/AERIE-win-x64.exe" -Data $data
 
+      - name: Interaction tests
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP "interaction"
+          ./tools/interaction.ps1 -Exe "out/win-x64/AERIE-win-x64.exe" -Data $data
+
       - name: Sign executables (optional)
         shell: pwsh
         run: |
@@ -70,40 +70,12 @@ jobs:
         shell: pwsh
         run: ./tools/sign.ps1 -Path out/AERIE-setup.exe
 
-      - name: Package the WebKit build
-        shell: pwsh
-        run: |
-          $zip = "$env:RUNNER_TEMP\webkit-win64.zip"
-          Invoke-WebRequest "https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/$env:WEBKIT_REVISION/webkit-win64.zip" -OutFile $zip
-          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne $env:WEBKIT_SHA256) { throw "WebKit archive hash $hash does not match the pinned $env:WEBKIT_SHA256" }
-          $dir = "out/AERIE-WebKit-win-x64"
-          dotnet publish src/AERIE -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o $dir
-          Expand-Archive $zip -DestinationPath $dir -Force
-          # The zip must land flat: AERIE.exe falls back to WebView2 silently
-          # when WebKit2.dll is not beside it.
-          if (-not (Test-Path "$dir/WebKit2.dll")) { throw "WebKit2.dll is missing from the downloaded archive" }
-          # Playwright's own test shell isn't part of AERIE.
-          Remove-Item "$dir/Playwright.exe", "$dir/protocol.json" -ErrorAction SilentlyContinue
-          # The LGPL-2.1 and BSD-2-Clause texts ship with the browser, plus
-          # anything the archive itself carried, named to show its origin.
-          $lic = Join-Path $dir "THIRD-PARTY-LICENSES"
-          New-Item -ItemType Directory -Force $lic | Out-Null
-          Copy-Item "THIRD-PARTY-LICENSES/*" $lic -Force
-          Get-ChildItem -Path "$dir/*" -Recurse -File -Include "LICENSE*", "COPYING*", "NOTICE*" -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notlike "$lic*" } |
-            ForEach-Object { Copy-Item $_.FullName (Join-Path $lic ("webkit-" + $_.Name)) -Force }
-          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md $dir
-          Compress-Archive "$dir/*" "out/AERIE-WebKit-win-x64.zip"
-          Get-ChildItem out -Recurse -Include *.exe, *.zip -Depth 1 | Format-Table Name, Length
-
       - uses: actions/upload-artifact@v4
         with:
           name: AERIE-windows
           path: |
             out/win-*/*.exe
             out/AERIE-setup.exe
-            out/AERIE-WebKit-win-x64.zip
 
       - uses: actions/upload-artifact@v4
         with:
@@ -111,10 +83,9 @@ jobs:
           retention-days: 3
           path: |
             out/win-x64/AERIE-win-x64.exe
-            out/AERIE-WebKit-win-x64/**
 
-  # The same sites in each engine, on the same machine: what the whole
-  # browser (every process it starts) holds in memory.
+  # The product engine: what the whole browser (every process it starts)
+  # holds in memory.
   memory:
     needs: build
     runs-on: windows-latest
@@ -134,22 +105,16 @@ jobs:
         shell: pwsh
         run: |
           $webview2 = (Get-ChildItem builds -Recurse -Filter AERIE-win-x64.exe | Select-Object -First 1).FullName
-          $webkit = (Get-ChildItem builds -Recurse -Filter AERIE.exe | Where-Object { Test-Path (Join-Path $_.DirectoryName WebKit2.dll) } | Select-Object -First 1).FullName
           $setups = @(
-            @{ name = "webview2"; exe = $webview2; engine = "webview2"; settings = '{}' },
-            @{ name = "webkit"; exe = $webkit; engine = "webkit"; settings = '{}' },
-            @{ name = "webkit-not-lean"; exe = $webkit; engine = "webkit"; settings = '{"lean": false}' },
-            @{ name = "webkit-shared-process"; exe = $webkit; engine = "webkit"; settings = '{"sharedProcess": true}' }
+            @{ name = "webview2"; exe = $webview2; engine = "webview2"; settings = '{}' }
           )
           New-Item -ItemType Directory bench | Out-Null
           # A crash leaves a dump; the debugger names where it happened.
           $dumps = Join-Path $env:RUNNER_TEMP "dumps"
           New-Item -ItemType Directory $dumps | Out-Null
-          foreach ($exe in "AERIE.exe", "AERIE-win-x64.exe") {
-            $k = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\$exe"
-            New-Item -Path $k -Force | Out-Null
-            Set-ItemProperty $k DumpFolder $dumps; Set-ItemProperty $k DumpType 1; Set-ItemProperty $k DumpCount 5
-          }
+          $k = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\AERIE-win-x64.exe"
+          New-Item -Path $k -Force | Out-Null
+          Set-ItemProperty $k DumpFolder $dumps; Set-ItemProperty $k DumpType 1; Set-ItemProperty $k DumpCount 5
           $cdb = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           foreach ($s in $setups) {
             $data = Join-Path $env:RUNNER_TEMP "data-$($s.name)"
@@ -162,17 +127,14 @@ jobs:
             if (-not $exited) { Write-Host "timed out"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
             $code = if ($exited) { $p.ExitCode } else { -1 }
             Write-Host "exit code: $code"
-            Get-Process | Where-Object { $_.ProcessName -match 'WebKit|msedgewebview2|AERIE' } | Stop-Process -Force -ErrorAction SilentlyContinue
+            Get-Process | Where-Object { $_.ProcessName -match 'msedgewebview2|AERIE' } | Stop-Process -Force -ErrorAction SilentlyContinue
             if (Test-Path (Join-Path $data "errors.log")) { Copy-Item (Join-Path $data "errors.log") "bench/errors-$($s.name).log"; Get-Content (Join-Path $data "errors.log") | Select-Object -First 60 }
             if (Test-Path (Join-Path $data "trace.log")) { Copy-Item (Join-Path $data "trace.log") "bench/trace-$($s.name).log"; Write-Host "-- last steps:"; Get-Content (Join-Path $data "trace.log") | Select-Object -Last 25 }
             if (Test-Path $out) { $j = Get-Content $out -Raw | ConvertFrom-Json; foreach ($x in $j.samples) { Write-Host ("{0}: {1:N0} MB private, {2:N0} MB working set" -f $x.label, $x.privateMB, $x.workingSetMB); $x.byProcess.PSObject.Properties | ForEach-Object { Write-Host ("    {0}: {1}" -f $_.Name, $_.Value) } } }
-            # The default engine must prove it works; the experimental WebKit
-            # build is allowed to fail without turning the whole job red.
-            if ($code -ne 0 -and $s.name -eq "webview2") { throw "$($s.name) exited $code" }
-            if (-not (Test-Path $out)) {
-              if ($s.name -eq "webview2") { throw "$($s.name) wrote no report" }
-              Write-Host "::warning::$($s.name) wrote no report"
-            }
+            # WebView2 is the product engine: a crash or a missing report is a
+            # failed job, not a warning.
+            if ($code -ne 0) { throw "$($s.name) exited $code" }
+            if (-not (Test-Path $out)) { throw "$($s.name) wrote no report" }
             Start-Sleep 3
             $dump = Get-ChildItem $dumps -Filter *.dmp | Sort-Object LastWriteTime -Descending | Select-Object -First 1
             if ($dump -and $cdb) {
@@ -203,7 +165,7 @@ jobs:
           path: artifacts
       - uses: softprops/action-gh-release@v2
         with:
+          # WebKit is not built or shipped.
           files: |
             artifacts/**/*.exe
-            artifacts/**/*.zip
           generate_release_notes: true

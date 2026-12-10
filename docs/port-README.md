@@ -1,21 +1,28 @@
-# Search for Windows
+# Search for Windows — inherited port notes
 
-A Windows port of [Search](https://searchbrowser.app), the small, fast, quiet browser for the Mac by
+> **Historical notes.** This file is inherited from the Search for Windows
+> prototype and is kept for its feature table, memory measurements and WebKit
+> caveats. Product and download names have since changed to AERIE, and some
+> status lines are outdated. The current state is in
+> [../README.md](../README.md) and [roadmap.md](roadmap.md).
+
+AERIE began as a Windows port of [Search](https://searchbrowser.app), the small,
+fast, quiet browser for the Mac by
 [Office Commun](https://officecommun.com) ([source](https://github.com/driceroland/Search), MIT).
-This is an unofficial port: Office Commun does not make or support it.
+This was an unofficial port: Office Commun does not make or support it.
 
 A row of tabs, down the left or across the top, and the page. No toolbar, no start page,
 no account, no telemetry.
 
 ## Two engines
 
-**WebView2** is Microsoft Edge's Chromium engine. Every Windows 10 and 11 PC already has it, so Search is a single ~1.5 MB exe. **This is the default, and the one that uses the least memory.**
+**WebView2** is Microsoft Edge's Chromium engine. Every Windows 10 and 11 PC already has it, so AERIE is a single ~1.8 MB exe. **This is the default, and the one that uses the least memory.**
 
-**WebKit** is the engine Search uses on the Mac, through WebKit's own Windows port (WinCairo, as built by Microsoft's Playwright project). It's in the *WebKit build*: a zip with Search.exe and WebKit's files beside it (~65 MB zipped). Choose it in Settings › Memory.
+**WebKit** is the engine Search uses on the Mac, through WebKit's own Windows port (WinCairo, as built by Microsoft's Playwright project). AERIE no longer builds or ships it: the source remains, but the WinCairo build crashed with a native access violation on a real page. The notes below are historical.
 
 ### What the measurements say
 
-CI runs the same six sites in both engines on the same Windows machine. It adds up the private memory of every process the browser starts:
+CI ran the same six sites in both engines on the same Windows machine before WebKit was demoted. It added up the private memory of every process the browser started:
 
 | Private MB (processes) | Empty window | 6 tabs open | Background tabs frozen | Background tabs asleep |
 |---|---:|---:|---:|---:|
@@ -28,25 +35,29 @@ The WebView2 figures span several runs. WebKit completed the benchmark once.
 
 **WebKit on Windows is an experiment, not a recommendation:**
 - **Security:** it's built for testing, not shipped in any browser. It gets security fixes only when Playwright rebuilds it, and its Windows sandboxing is weaker than Edge's.
-- **Stability:** it still crashes intermittently when a second tab opens. The cause is being traced in CI.
+- **Stability:** the six-site benchmark reproduced a native access violation (`0xC0000005`) on a real page; the binary is no longer built.
 - **No content blocker:** this build can't compile content rules at all, so network-level ad blocking and extensions' `declarativeNetRequest` rules can't work on it. The ad blocker falls back to hiding empty ad slots on the page.
-- **Missing for now:** downloads, find on page, fullscreen video and picture-in-picture.
+- **Missing for now:** downloads and fullscreen handling. Find, print and picture-in-picture work; password saving is a WebView2 feature.
 
 ## Download
 
-Get the builds from the **Actions** tab (artifact `Search-windows`), or from Releases once a `v*` tag is pushed:
+Get the builds from the **Actions** tab (artifact `AERIE-windows`), or from Releases once a `v*` tag is pushed:
 
 | File | Size | Needs |
 |---|---|---|
-| `Search-win-x64.exe` / `Search-win-arm64.exe` | ~1.5 MB | [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (Windows offers to install it the first time) |
-| `Search-win-x64-standalone.exe` / `…arm64-standalone.exe` | ~60 MB | nothing |
-| `Search-WebKit-win-x64.zip` | ~65 MB | .NET 8 Desktop Runtime; unzip and run Search.exe (WebKit engine, x64 only) |
+| `AERIE-win-x64.exe` / `AERIE-win-arm64.exe` | ~1.8 MB | [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (Windows offers to install it the first time) |
+| `AERIE-win-x64-standalone.exe` / `…arm64-standalone.exe` | ~60 MB | nothing |
+| `AERIE-setup.exe` | ~2.5 MB | the .NET 8 Desktop Runtime; per-user install |
 
-Both need WebView2, which Windows 10 and 11 already have. If it's missing, Search links to the installer.
+The 1.0 builds are **unsigned**: Windows SmartScreen shows "More info → Run anyway" on first run. Verify the SHA-256 from the release notes.
+
+The experimental WebKit build is no longer built or shipped; the source remains in the tree for a future experiment.
+
+The WebView2 builds need WebView2, which Windows 10 and 11 already have. If it's missing, AERIE links to the installer.
 
 ## Memory
 
-Search is built to use as little RAM as it can, whichever engine draws the pages.
+AERIE is built to use as little RAM as it can, whichever engine draws the pages.
 
 **Both engines:**
 - **Restored tabs cost nothing.** Tabs from your last session come back as addresses only until you click one.
@@ -56,8 +67,8 @@ Search is built to use as little RAM as it can, whichever engine draws the pages
 - **Minimising the window** freezes every page and compacts the app's own memory.
 
 **WebView2 only:**
-- **Same-site tabs share a process** (`--process-per-site`).
-- **Chromium's low-memory mode** (`--enable-low-end-device-mode`) is on by default. Turn it off in Settings › Memory if gradients look banded.
+- **Same-site tabs can share a process** (`--process-per-site`). It is off by default because sharing a renderer weakens isolation; opt in in Settings › Memory.
+- **Lean mode** is opt-in: a smaller disk cache and a capped JavaScript heap. It does not use Chromium's `--enable-low-end-device-mode`, which could drop the compositor to 4-bit colour.
 
 **WebKit only:**
 - **No idle processes:** no prewarmed or cached spare processes.
@@ -65,11 +76,11 @@ Search is built to use as little RAM as it can, whichever engine draws the pages
 - **No GPU compositing in lean mode:** pages are drawn in software instead.
 - **Optional shared process (experimental, currently crashes):** *all tabs of a space share one page process*. One crash takes every tab down, and sites aren't kept apart.
 
-**Measured, not guessed.** CI runs `Search.exe --bench` on a Windows machine for each engine setup. Each run opens the same six sites and adds up the memory of every process the browser started. The results are in the job summary of the latest *Build* run, with a per-process breakdown in the log; the table above comes from those runs.
+**Measured, not guessed.** CI runs `AERIE.exe --bench` on the WebView2 build. The WebKit figures above come from the older two-engine runs, whose per-process breakdown is in the job summary of that *Build* run's log.
 
 ## What carries over
 
-| Search for Mac | Windows | Shortcut |
+| Search for Mac | AERIE | Shortcut |
 |---|---|---|
 | One field for addresses and searches, finished from your own history | ✓ | Ctrl+L, Ctrl+T, F6, Alt+D |
 | Tabs down the side or across the top | ✓ | Ctrl+Shift+S |
@@ -87,11 +98,11 @@ Search is built to use as little RAM as it can, whichever engine draws the pages
 | History panel | ✓ | Ctrl+H |
 | Web Inspector and console | ✓ (Edge DevTools) | F12, Ctrl+Shift+I, Ctrl+Shift+J |
 | Chrome extensions from the Chrome Web Store | ✓ see below | |
-| Passwords | ✓ saved by the engine, encrypted with your Windows account (not Windows Hello-gated) | |
+| Passwords | ✓ saved by WebView2, encrypted with your Windows account (not Windows Hello-gated) | |
 | Light, dark, or as the system is | ✓ | |
 | Default browser | ✓ Settings › This PC | |
 | Rename, duplicate, mute, drag to reorder, middle-click to close | ✓ | |
-| Find, print, zoom | the engine's own | Ctrl+F, Ctrl+P, Ctrl+ + / − / 0 |
+| Find, print, zoom | the engine's own dialog | Ctrl+F, Ctrl+P, Ctrl+ + / − / 0 |
 
 **Not ported yet:** Split View, Import from other browsers, Sync, bookmarks bar, automatic updates,
 the AI features, passkeys via Windows Hello, Translate, site styles, and the many smaller
@@ -103,12 +114,12 @@ anchored to a toolbar button.
 Open an extension's page in the Chrome Web Store, then use the puzzle button › *Add This Extension*. Or paste the link in Settings › Extensions, or load an unpacked folder.
 
 - **On WebView2,** extensions run in Edge's own extension support.
-- **On WebKit,** Search is the extension engine. The Mac app runs Chrome extensions on Safari's extension engine, but WebKit for Windows has none, so Search implements Chrome's extension API itself:
+- **On WebKit,** extension support is **disabled** in the current build: its page-world bridge let any page act as an installed extension. The notes below describe the implementation, kept for a possible re-enable. AERIE's own extension engine stands in for Safari's:
   - **Its own origin:** each extension's files are served on a private loopback port (`http://127.0.0.1:port/`), standing in for `chrome-extension://id/`.
   - **Background:** a hidden page stands in for the background service worker (`importScripts` works).
   - **Content scripts** run in every page they match, with their CSS, at their `run_at` time.
   - **APIs:** `runtime` (messages, ports, `onInstalled`), `storage` (local, sync, session, `onChanged`), `tabs`, `scripting`, `i18n`, `alarms`, `action` (badge, popup), `webNavigation`, `notifications`, `permissions`.
-  - **Network rules:** `declarativeNetRequest` static, dynamic and session rules are compiled to WebKit's content blocker, as Safari does. Redirect and header-changing rules are skipped.
+  - **Network rules:** the runtime can compile `declarativeNetRequest` static, dynamic and session rules to WebKit's content blocker, but this WinCairo build cannot compile content rules at all, and extension support is disabled. Redirect and header-changing rules are skipped.
   - **Not yet:**
     - `webRequest` blocking, which WebKit's API can't intercept. So classic uBlock Origin won't work; uBlock Origin Lite will.
     - Showing context menus.
@@ -117,22 +128,25 @@ Open an extension's page in the Chrome Web Store, then use the puzzle button ›
 
 ## Where things are kept
 
-Everything is in `%LOCALAPPDATA%\Search`: `settings.json`, `session.json`, `history.json`,
+Everything is in `%LOCALAPPDATA%\AERIE` (an existing `Search` profile is moved there on first start): `settings.json`, `session.json`, `history.json`,
 `hidden.json`, `extensions.json`, and the engine's data in `Web\`. Nothing leaves the PC except
 the pages you ask for and their icons.
 
 ## Building
 
 ```
-dotnet test tests/Search.Core.Tests
-dotnet publish src/Search -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out
+dotnet test AERIE.sln
+dotnet publish src/AERIE -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out
 ```
 
 The window is built in C# without XAML and references WPF directly, so it builds from Windows,
 macOS or Linux (`EnableWindowsTargeting`). It only runs on Windows.
 
-- `src/Search.Core`: platform-free logic (address parsing, search engines, the ad blocker,
+- `src/AERIE.Core`: platform-free logic (address parsing, search engines, the ad blocker,
   clean links, history, hidden elements, Chrome Web Store packages) plus the injected scripts. Unit tested.
-- `src/Search`: the WPF window, panels, settings, and `Engines/` (the WebView2 engine, the WebKit engine through WebKit's C API, and the extension runtime host).
+- `src/AERIE`: the WPF window, panels, settings, and `Engines/` (the WebView2 engine, the WebKit engine through WebKit's C API, and the extension runtime host).
 
-`dotnet build` works anywhere. Running the WebKit engine needs WebKit's files beside the exe. CI downloads them; see `.github/workflows/build.yml`.
+`dotnet build` works anywhere. The WebKit engine source remains, but CI no
+longer builds or ships it: to try it, place the Playwright WinCairo files beside
+a published `AERIE.exe`. See `.github/workflows/build.yml` for how the
+WebView2 build is produced.

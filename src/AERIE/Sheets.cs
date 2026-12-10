@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -126,6 +127,7 @@ sealed class Omnibox : Sheet
     {
         this.newTab = newTab; this.priv = priv;
         seeded = seed != null;
+        AutomationProperties.SetName(box, priv ? "Private address and search" : "Address and search");
         var here = owner.Current;
         if (seed != null)
             box.Text = seed;
@@ -294,6 +296,7 @@ sealed class Switcher : Sheet
 
     public Switcher(BrowserWindow owner) : base(owner, 520)
     {
+        AutomationProperties.SetName(box, "Search open tabs");
         box.TextChanged += (_, _) => { chosen = 0; Fill(); };
         box.PreviewKeyDown += (_, e) =>
         {
@@ -347,7 +350,7 @@ sealed class HistoryPanel : Sheet
     readonly TextBox box = Ui.Field("", 14);
     readonly StackPanel list = new();
 
-    public HistoryPanel(BrowserWindow owner) : base(owner, 560) { box.TextChanged += (_, _) => Fill(); }
+    public HistoryPanel(BrowserWindow owner) : base(owner, 560) { AutomationProperties.SetName(box, "Search history"); box.TextChanged += (_, _) => Fill(); }
     protected override IInputElement Focused() => box;
 
     protected override UIElement Build()

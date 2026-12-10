@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -40,6 +41,7 @@ static class Prompt
         string? answer = null;
         var w = new Plain(owner, "AERIE", 380);
         var box = Ui.Field("", 14);
+        AutomationProperties.SetName(box, question);
         box.Text = initial;
         var p = new StackPanel { Margin = new Thickness(18) };
         p.Children.Add(Ui.Text(question, 13.5));

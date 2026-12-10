@@ -107,6 +107,7 @@ static class Ui
             Padding = new Thickness(2, 4, 2, 4), VerticalContentAlignment = VerticalAlignment.Center,
             Tag = placeholder,
         };
+        if (!string.IsNullOrWhiteSpace(placeholder)) AutomationProperties.SetName(box, placeholder);
         return box;
     }
 
