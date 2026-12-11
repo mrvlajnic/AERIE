@@ -17,6 +17,7 @@ sealed partial class BrowserWindow : Window
     public readonly Settings Settings = Store.Load<Settings>("settings.json");
     public readonly History History = LoadHistory();
     public readonly Hidden Hidden = Store.Load<Hidden>("hidden.json");
+    public readonly Bookmarks Bookmarks = LoadBookmarks();
     public readonly List<Space> Spaces = new();
     public Space Space = null!;
     public bool Started { get; private set; }
@@ -28,13 +29,21 @@ sealed partial class BrowserWindow : Window
         return history;
     }
 
+    static Bookmarks LoadBookmarks()
+    {
+        var bookmarks = Store.Load<Bookmarks>("bookmarks.json");
+        bookmarks.Normalize();
+        return bookmarks;
+    }
+
     readonly string[] startArgs;
     readonly Grid root = new();
     readonly ColumnDefinition sideCol = new(), edgeCol = new(), mainCol = new() { Width = new GridLength(1, GridUnitType.Star) };
-    readonly RowDefinition stripRow = new() { Height = GridLength.Auto }, mainRow = new() { Height = new GridLength(1, GridUnitType.Star) };
+    readonly RowDefinition stripRow = new() { Height = GridLength.Auto }, bookmarksRow = new() { Height = GridLength.Auto }, mainRow = new() { Height = new GridLength(1, GridUnitType.Star) };
     readonly Grid side = new();
     readonly Border strip = new() { Height = 42 };
     readonly Border edge = new() { Background = Brushes.Transparent };
+    readonly Border bookmarksBar = new() { Background = Brushes.Transparent };
     readonly Border card = new();
     public readonly Grid Pages = new();
     readonly StackPanel empty = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
@@ -43,6 +52,8 @@ sealed partial class BrowserWindow : Window
     readonly DispatcherTimer saveTimer = new() { Interval = TimeSpan.FromSeconds(1.5) };
     readonly DispatcherTimer sleepTimer = new() { Interval = TimeSpan.FromSeconds(10) };
     bool renderQueued, historyDirty, peeking, fullScreen;
+    int bookmarksVersion;
+    int bookmarksBuilt = -1;
     // The chrome is rebuilt only when its structure changes; page events just
     // refresh the rows and the address chip in place.
     string? chromeKey;
@@ -73,12 +84,14 @@ sealed partial class BrowserWindow : Window
         root.ColumnDefinitions.Add(edgeCol);
         root.ColumnDefinitions.Add(mainCol);
         root.RowDefinitions.Add(stripRow);
+        root.RowDefinitions.Add(bookmarksRow);
         root.RowDefinitions.Add(mainRow);
 
-        Grid.SetRowSpan(side, 2);
+        Grid.SetRowSpan(side, 3);
         Grid.SetColumnSpan(strip, 3);
-        Grid.SetColumn(edge, 1); Grid.SetRowSpan(edge, 2);
-        Grid.SetColumn(card, 2); Grid.SetRow(card, 1);
+        Grid.SetColumn(edge, 1); Grid.SetRowSpan(edge, 3);
+        Grid.SetColumn(bookmarksBar, 2); Grid.SetRow(bookmarksBar, 1);
+        Grid.SetColumn(card, 2); Grid.SetRow(card, 2);
         card.Child = Pages;
         empty.Cursor = Cursors.IBeam;
         empty.Background = Brushes.Transparent;
@@ -87,6 +100,7 @@ sealed partial class BrowserWindow : Window
         root.Children.Add(side);
         root.Children.Add(strip);
         root.Children.Add(edge);
+        root.Children.Add(bookmarksBar);
         root.Children.Add(card);
         Content = root;
 
@@ -170,6 +184,7 @@ sealed partial class BrowserWindow : Window
     void OnTheme()
     {
         chromeKey = null;   // colours changed: rebuild once
+        bookmarksBuilt = -1;
         Background = Theme.Frame;
         Pages.Background = Theme.Ground;
         if (IsLoaded) Native.PaintFrame(this);
@@ -198,10 +213,15 @@ sealed partial class BrowserWindow : Window
         {
             sideCol.Width = new GridLength(0); edgeCol.Width = new GridLength(0);
             stripRow.Height = new GridLength(0);
+            bookmarksRow.Height = new GridLength(0);
+            bookmarksBar.Visibility = Visibility.Collapsed;
             side.Visibility = strip.Visibility = edge.Visibility = Visibility.Collapsed;
             card.Margin = new Thickness(0);
             return;
         }
+        bool showBookmarks = Settings.BookmarksBar && Bookmarks.Items.Count > 0;
+        bookmarksBar.Visibility = showBookmarks ? Visibility.Visible : Visibility.Collapsed;
+        bookmarksRow.Height = showBookmarks ? GridLength.Auto : new GridLength(0);
         side.Visibility = onSide && !folded ? Visibility.Visible : Visibility.Collapsed;
         strip.Visibility = !onSide && !folded ? Visibility.Visible : Visibility.Collapsed;
         sideCol.Width = new GridLength(onSide && !folded ? Settings.SideWidth : 0);
@@ -233,6 +253,7 @@ sealed partial class BrowserWindow : Window
 
     void RenderNow()
     {
+        if (bookmarksBuilt != bookmarksVersion) { bookmarksBuilt = bookmarksVersion; BuildBookmarksBar(); }
         Layout();
         if (Space == null) return;
         var key = ChromeKey();
@@ -390,10 +411,16 @@ sealed partial class BrowserWindow : Window
         if (sel?.Private == true) { glyph = Ui.Glyph.Private; tint = Theme.Muted; }
 
         var lockButton = Ui.Button(Ui.Icon(glyph, 11, tint), () => { if (sel != null) ShowSiteCard(); }, "About this site", new Thickness(6, 4, 4, 4), hover: Theme.SideHover);
+        bool saved = sel != null && sel.Url.Length > 0 && Bookmarks.Contains(sel.Url);
+        var star = Ui.Button(Ui.Icon(saved ? Ui.Glyph.StarFilled : Ui.Glyph.Star, 11, saved ? Theme.Accent : Theme.Muted),
+            ToggleBookmarkCurrent, saved ? "Remove bookmark (Ctrl+Shift+D)" : "Bookmark this page (Ctrl+Shift+D)",
+            new Thickness(4), hover: Theme.SideHover);
         var label = Ui.Text(text, 13, sel == null ? Theme.Muted : Theme.Ink);
         var d = new DockPanel();
         DockPanel.SetDock(lockButton, Dock.Left);
         d.Children.Add(lockButton);
+        DockPanel.SetDock(star, Dock.Right);
+        d.Children.Add(star);
         if (sel?.Loading == true)
         {
             var dot = Ui.Text("•", 13, Theme.Muted);
@@ -412,6 +439,7 @@ sealed partial class BrowserWindow : Window
         left.Children.Add(Ui.IconButton(Ui.Glyph.Settings, ShowSettings, "Settings (Ctrl+,)", 12, Theme.SideHover));
         left.Children.Add(Ui.IconButton(Ui.Glyph.Puzzle, ShowExtensions, "Extensions", 12, Theme.SideHover));
         left.Children.Add(Ui.IconButton(Ui.Glyph.History, ShowHistory, "History (Ctrl+H)", 12, Theme.SideHover));
+        left.Children.Add(Ui.IconButton(Ui.Glyph.Star, ShowBookmarks, "Bookmarks (Ctrl+Shift+B)", 12, Theme.SideHover));
         DockPanel.SetDock(left, Dock.Left);
         foot.Children.Add(left);
 
@@ -471,6 +499,7 @@ sealed partial class BrowserWindow : Window
         right.Children.Add(Ui.IconButton(Ui.Glyph.Add, () => OpenOmnibox(newTab: true), "New Tab (Ctrl+T)", 11, Theme.SideHover));
         foreach (var s in Spaces) right.Children.Add(SpaceMark(s));
         right.Children.Add(Ui.IconButton(Ui.Glyph.Add, NewSpace, "New space", 9, Theme.SideHover));
+        right.Children.Add(Ui.IconButton(Ui.Glyph.Star, ShowBookmarks, "Bookmarks (Ctrl+Shift+B)", 12, Theme.SideHover));
         right.Children.Add(Ui.IconButton(Ui.Glyph.Puzzle, ShowExtensions, "Extensions", 12, Theme.SideHover));
         right.Children.Add(Ui.IconButton(Ui.Glyph.Settings, ShowSettings, "Settings (Ctrl+,)", 12, Theme.SideHover));
         Grid.SetColumn(right, 3);

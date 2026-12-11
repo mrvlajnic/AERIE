@@ -135,7 +135,7 @@ sealed class WebView2Page : IPage
             if (e.ctrlKey && !e.altKey && !e.shiftKey)
               take = has('t n l w k s r d h y f , [ ] 1 2 3 4 5 6 7 8 9 tab pagedown pageup', k);
             else if (e.ctrlKey && e.shiftKey && !e.altKey)
-              take = has('t n r p h u s tab [ ]', k);
+              take = has('t n r p h u s d b tab [ ]', k);
             else if (e.ctrlKey && e.altKey && !e.shiftKey)
               take = has('arrowleft arrowright c i', k);
             else if (e.altKey && !e.ctrlKey && !e.shiftKey)
@@ -166,6 +166,7 @@ sealed class WebView2Page : IPage
     CoreWebView2? Core => disposed ? null : view.CoreWebView2;
 
     public string Url { get; private set; } = "";
+    string committed = "";
     public string Title { get; private set; } = "";
     public bool Loading { get; private set; }
     public bool Audible => Core?.IsDocumentPlayingAudio ?? false;
@@ -228,13 +229,13 @@ sealed class WebView2Page : IPage
         await AddScripts();
         await core.AddScriptToExecuteOnDocumentCreatedAsync(KeyBridge);
 
-        core.SourceChanged += (_, _) => { Url = core.Source; Changed?.Invoke(); };
+        core.SourceChanged += (_, _) => { Url = core.Source; if (Url.Length > 0) committed = Url; Changed?.Invoke(); };
         core.DocumentTitleChanged += (_, _) => { Title = core.DocumentTitle; Changed?.Invoke(); };
         core.NavigationStarting += (_, _) => { Loading = true; Changed?.Invoke(); };
         core.NavigationCompleted += (_, e) =>
         {
             Loading = false;
-            if (e.IsSuccess) crashReloads = 0;
+            if (e.IsSuccess) { crashReloads = 0; if (core.Source.Length > 0) committed = core.Source; }
             Changed?.Invoke();
             Finished?.Invoke(core.Source, core.DocumentTitle, e.IsSuccess);
         };
@@ -266,15 +267,25 @@ sealed class WebView2Page : IPage
         // Downloads: choose where it goes, and say when it lands.
         core.DownloadStarting += (_, e) =>
         {
+            // A download does not navigate: the tab stays on the page that
+            // offered it, not the file's URL. Shelling out to a Save dialog
+            // also ends the provisional navigation, so clear loading.
+            var before = committed;
             var suggested = Path.GetFileName(e.ResultFilePath);
             var dialog = new Microsoft.Win32.SaveFileDialog
             {
                 Title = "Save download",
                 FileName = string.IsNullOrWhiteSpace(suggested) ? "download" : suggested,
             };
-            if (dialog.ShowDialog(engine.Browser) != true) { e.Cancel = true; return; }
+            if (dialog.ShowDialog(engine.Browser) != true)
+            {
+                e.Cancel = true;
+                if (before.Length > 0) { Url = before; Loading = false; Changed?.Invoke(); }
+                return;
+            }
             e.ResultFilePath = dialog.FileName;
             e.Handled = true;
+            if (before.Length > 0) { Url = before; Loading = false; Changed?.Invoke(); }
             var operation = e.DownloadOperation;
             operation.StateChanged += (_, _) =>
             {

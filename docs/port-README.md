@@ -16,7 +16,7 @@ no account, no telemetry.
 
 ## Two engines
 
-**WebView2** is Microsoft Edge's Chromium engine. Every Windows 10 and 11 PC already has it, so AERIE is a single ~1.8 MB exe. **This is the default, and the one that uses the least memory.**
+**WebView2** is Microsoft Edge's Chromium engine. Every Windows 10 and 11 PC already has it, so AERIE is a single ~3.8 MB exe. **This is the default, and the one that uses the least memory.**
 
 **WebKit** is the engine Search uses on the Mac, through WebKit's own Windows port (WinCairo, as built by Microsoft's Playwright project). AERIE no longer builds or ships it: the source remains, but the WinCairo build crashed with a native access violation on a real page. The notes below are historical.
 
@@ -45,7 +45,7 @@ Get the builds from the **Actions** tab (artifact `AERIE-windows`), or from Rele
 
 | File | Size | Needs |
 |---|---|---|
-| `AERIE-win-x64.exe` / `AERIE-win-arm64.exe` | ~1.8 MB | [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (Windows offers to install it the first time) |
+| `AERIE-win-x64.exe` / `AERIE-win-arm64.exe` | ~3.8 MB | [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (Windows offers to install it the first time) |
 | `AERIE-win-x64-standalone.exe` / `…arm64-standalone.exe` | ~60 MB | nothing |
 | `AERIE-setup.exe` | ~2.5 MB | the .NET 8 Desktop Runtime; per-user install |
 
@@ -96,6 +96,8 @@ AERIE is built to use as little RAM as it can, whichever engine draws the pages.
 | Reopen closed tab | ✓ | Ctrl+Shift+T |
 | Copy clean link (tracking parameters removed) | ✓ | Ctrl+Alt+C |
 | History panel | ✓ | Ctrl+H |
+| Bookmarks: star, bar, manager, import | ✓ (internal Chromium JSON or exported HTML) | Ctrl+Shift+D / Ctrl+Shift+B |
+| Import history and bookmarks | ✓ Chrome/Edge History, Firefox `places.sqlite` | |
 | Web Inspector and console | ✓ (Edge DevTools) | F12, Ctrl+Shift+I, Ctrl+Shift+J |
 | Chrome extensions from the Chrome Web Store | ✓ see below | |
 | Passwords | ✓ saved by WebView2, encrypted with your Windows account (not Windows Hello-gated) | |
@@ -104,10 +106,10 @@ AERIE is built to use as little RAM as it can, whichever engine draws the pages.
 | Rename, duplicate, mute, drag to reorder, middle-click to close | ✓ | |
 | Find, print, zoom | the engine's own dialog | Ctrl+F, Ctrl+P, Ctrl+ + / − / 0 |
 
-**Not ported yet:** Split View, Import from other browsers, Sync, bookmarks bar, automatic updates,
-the AI features, passkeys via Windows Hello, Translate, site styles, and the many smaller
-features in the Mac app's 117k lines. Extension popups open in a small window rather than
-anchored to a toolbar button.
+**Not ported yet:** Split View, Sync, automatic updates, password import, the
+AI features, passkeys via Windows Hello, Translate, site styles, and the many
+smaller features in the Mac app's 117k lines. Extension popups open in a small
+window rather than anchored to a toolbar button.
 
 ## Chrome extensions
 
@@ -129,7 +131,7 @@ Open an extension's page in the Chrome Web Store, then use the puzzle button ›
 ## Where things are kept
 
 Everything is in `%LOCALAPPDATA%\AERIE` (an existing `Search` profile is moved there on first start): `settings.json`, `session.json`, `history.json`,
-`hidden.json`, `extensions.json`, and the engine's data in `Web\`. Nothing leaves the PC except
+`bookmarks.json`, `hidden.json`, `extensions.json`, and the engine's data in `Web\`. Nothing leaves the PC except
 the pages you ask for and their icons.
 
 ## Building

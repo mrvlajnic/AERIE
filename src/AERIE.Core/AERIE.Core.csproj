@@ -10,4 +10,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Scripts\*" LogicalName="AERIE.Core.Scripts.%(Filename)%(Extension)" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+  </ItemGroup>
 </Project>

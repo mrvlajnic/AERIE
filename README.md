@@ -28,6 +28,10 @@ severity and sized by impact; the full map is
 - Tabs down the side or across the top, pins, spaces, session restore
 - Reading mode, element hiding, network-level ad blocking
 - History, settings, private tabs, spaces with their own sign-ins
+- Bookmarks: the star, the bar, the manager, and import from Chromium's
+  `Bookmarks` JSON or an exported HTML file
+- Import history and bookmarks from Chrome, Edge and Firefox through the
+  History panel
 - Chrome extensions through WebView2's extension support
 
 ## Known issues
@@ -44,8 +48,9 @@ The largest remaining items:
   as repository secrets; otherwise Windows shows "More info → Run anyway".
 - **Interaction tests** — CI runs a UIA startup smoke and an interaction suite
   (address field, Ctrl+L/T/W/K, Ctrl+Tab, F5, find, downloads, a notification
-  permission prompt, private tabs, session restore). High contrast follows the
-  Windows palette; a 200% scaling and screen-reader pass is still manual.
+  permission prompt, bookmarks, private tabs, session restore). High contrast
+  follows the Windows palette; a 200% scaling and screen-reader pass is still
+  manual.
 - **Distribution** — a per-user installer is built; there is no auto-update yet.
 - **WebKit** — not built or shipped. The source remains, but the Playwright
   WinCairo build crashed with a native access violation on a real page;
@@ -123,7 +128,7 @@ Fixed in this batch, each verified against the running build:
 - **CI and packaging** — releases wait for the memory benchmark, and every
   build runs a UIA smoke plus an interaction suite: window, page title,
   accessible buttons, the address field, shortcuts, downloads, a permission
-  prompt, private tabs, session restore and an empty `errors.log`.
+  prompt, bookmarks, private tabs, session restore and an empty `errors.log`.
 - **Lifecycle** — page-init failures are visible, links arriving during startup
   are queued, and DevTools are off in release unless enabled in settings.
 - **Accessibility** — every button, tab, pin and toggle is now Tab-reachable,
@@ -161,7 +166,8 @@ Runtime; a self-contained build is available with `--self-contained true`.
 CI also runs a UIA startup smoke and the interaction suite in
 `tools/interaction.ps1`: the address field, Ctrl+L/T/W/K, Ctrl+Tab, F5, Find,
 the tab switcher, a download through the Save dialog, a notification
-permission prompt, private-tab isolation and session restore.
+permission prompt, bookmarks (star, bar, manager, restart), private-tab
+isolation and session restore.
 
 ## Troubleshooting
 

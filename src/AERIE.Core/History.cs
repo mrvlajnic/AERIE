@@ -63,6 +63,57 @@ public sealed class History
         if (Visits.Count > Cap) Visits.RemoveRange(0, Visits.Count - Cap);
     }
 
+    /// Merges visits from another browser: one entry per URL identity, counts
+    /// added, the latest title and time kept, and the usual 2,000-entry cap.
+    public int Merge(IEnumerable<Visit> imported)
+    {
+        var byKey = new Dictionary<string, Visit>(StringComparer.Ordinal);
+        foreach (var existing in Visits)
+        {
+            var key = Identity(existing.Url);
+            if (!IsWeb(key)) continue;
+            if (byKey.TryGetValue(key, out var first))
+            {
+                first.Count = Math.Min(first.Count + Math.Max(1, existing.Count), 1_000_000);
+                if (existing.Last > first.Last) first.Last = existing.Last;
+                if (!string.IsNullOrWhiteSpace(existing.Title)) first.Title = existing.Title;
+            }
+            else
+            {
+                existing.Url = key;
+                byKey[key] = existing;
+            }
+        }
+
+        int added = 0;
+        foreach (var visit in imported)
+        {
+            var key = Identity(visit.Url);
+            if (!IsWeb(key)) continue;
+            if (byKey.TryGetValue(key, out var existing))
+            {
+                existing.Count = Math.Min(existing.Count + Math.Max(1, visit.Count), 1_000_000);
+                if (visit.Last > existing.Last) existing.Last = visit.Last;
+                if (!string.IsNullOrWhiteSpace(visit.Title)) existing.Title = visit.Title;
+            }
+            else
+            {
+                byKey[key] = new Visit
+                {
+                    Url = key,
+                    Title = visit.Title,
+                    Last = visit.Last,
+                    Count = Math.Max(1, visit.Count),
+                };
+                added++;
+            }
+        }
+
+        Visits = byKey.Values.OrderBy(v => v.Last).ToList();
+        if (Visits.Count > Cap) Visits = Visits.Skip(Visits.Count - Cap).ToList();
+        return added;
+    }
+
     public void Retitle(string url, string title)
     {
         if (string.IsNullOrWhiteSpace(title)) return;

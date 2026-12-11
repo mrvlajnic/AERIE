@@ -78,12 +78,15 @@ Remaining: the 200% scaling/screen-reader pass and the 30-minute soak.
 
 ## Phase 2 — Daily-driver gaps (4–6 weeks)
 
-- [ ] **Bookmarks.** Star, bookmarks bar, manager, `bookmarks.json` written
-      through the existing atomic `Store`.
-- [ ] **Import and merge.** Chrome/Edge (Bookmarks JSON, History SQLite) and
-      Firefox (`places.sqlite`): bookmarks and history first, no password
-      import. Copy databases to a temp file before reading, dedupe with the
-      existing URL identity, and report how many entries arrived.
+- [x] **Bookmarks.** The star in the address chip, a bar above the page and a
+      Ctrl+Shift+B manager, written to `bookmarks.json` through the atomic
+      `Store`. The interaction suite covers add, bar, manager, restart and
+      remove.
+- [x] **Import bookmarks.** Chromium's internal `Bookmarks` JSON and an
+      exported HTML file; dedupe by URL identity and report the count.
+- [x] **Import history and Firefox.** Chrome/Edge History SQLite and Firefox
+      `places.sqlite` (history and bookmarks). The database is copied to a temp
+      file before reading; no password import.
 - [ ] **Extension permission review.** Install-time permission sheet, per-site
       access, revoke, and plain-language "what this extension can see".
       WebView2 only.
@@ -95,6 +98,12 @@ Remaining: the 200% scaling/screen-reader pass and the 30-minute soak.
 
 **Exit:** bookmarks survive a restart; import produces the right counts; a
 100-tab session restores; extension permissions are visible and revocable.
+
+**Progress (2026-12-11):** bookmarks and all three browser import paths are in
+(Chromium bookmarks JSON/HTML, Chrome/Edge history, Firefox history and
+bookmarks), with unit and interaction coverage; the download URL now stays on
+the page rather than the file. Remaining: extension permissions, session
+robustness and the update check.
 
 ## Phase 3 — 1.0 release (2 weeks)
 

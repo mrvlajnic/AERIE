@@ -166,6 +166,25 @@ function Wait-Gone($Process, [string]$Name, [int]$Seconds = 10)
     throw "the '$Name' control did not close"
 }
 
+function Find-NameLike($Process, $ControlType, [string]$Pattern, [int]$Seconds = 15)
+{
+    $byType = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty, $ControlType)
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $deadline)
+    {
+        foreach ($window in Get-ProcessWindows $Process)
+        {
+            foreach ($element in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $byType))
+            {
+                if ($element.Current.Name -like $Pattern) { return $element }
+            }
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    throw "no $($ControlType.ProgrammaticName) whose name matches '$Pattern' appeared"
+}
+
 function Press-Enter($Element)
 {
     Focus-IfPossible $Element
@@ -434,6 +453,21 @@ try
     Wait-Title $browser "InteractionFour*" | Out-Null
     Write-Host "  ^w -> back to InteractionFour"
 
+    Write-Host "bookmarks: star, bar, manager, persistence"
+    Send-Shortcut $browser "^+d"
+    $bookmarksFile = Join-Path $Data "bookmarks.json"
+    Assert-FileHas $bookmarksFile "InteractionFour" $true
+    Send-Shortcut $browser "^+b"
+    $search = Find-Element $browser ([System.Windows.Automation.ControlType]::Edit) "Search bookmarks"
+    Set-Text $search "InteractionFour"
+    $row = Find-Element $browser ([System.Windows.Automation.ControlType]::Button) "InteractionFour"
+    Focus-IfPossible $search
+    [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+    Wait-Gone $browser "Search bookmarks" | Out-Null
+    Start-Sleep -Milliseconds 300
+    Find-NameLike $browser ([System.Windows.Automation.ControlType]::Button) "InteractionFour*" | Out-Null
+    Write-Host "  bookmark saved, managed and shown in the bar"
+
     Write-Host "accessibility: every button has a name"
     $bad = @()
     foreach ($window in Get-ProcessWindows $browser)
@@ -465,6 +499,19 @@ try
     $restored = Start-Browser @()
     Wait-Title $restored "InteractionFour*" 45 | Out-Null
     Print-Title $restored
+    Send-Shortcut $restored "^+b"
+    $search = Find-Element $restored ([System.Windows.Automation.ControlType]::Edit) "Search bookmarks"
+    Set-Text $search "InteractionFour"
+    Find-Element $restored ([System.Windows.Automation.ControlType]::Button) "InteractionFour" | Out-Null
+    Focus-IfPossible $search
+    [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+    Wait-Gone $restored "Search bookmarks" | Out-Null
+    Start-Sleep -Milliseconds 300
+    $star = Find-Element $restored ([System.Windows.Automation.ControlType]::Button) "Remove bookmark (Ctrl+Shift+D)"
+    Invoke-Element $star
+    Start-Sleep -Milliseconds 500
+    Assert-FileHas $bookmarksFile "InteractionFour" $false
+    Write-Host "  bookmark survived the restart, then was removed with the star"
     Stop-Clean $restored
     $restored = $null
 
@@ -475,7 +522,7 @@ try
         if ($text.Trim().Length -gt 0) { throw "errors.log is not empty:`n$text" }
     }
 
-    "interaction OK: shortcuts, tabs, find, downloads, permissions, accessibility, private isolation, restore"
+    "interaction OK: shortcuts, tabs, find, downloads, permissions, bookmarks, accessibility, private isolation, restore"
 }
 finally
 {

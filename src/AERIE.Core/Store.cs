@@ -122,6 +122,7 @@ public sealed class Settings
 {
     public bool TabsOnSide { get; set; } = true;
     public bool SideFolded { get; set; }
+    public bool BookmarksBar { get; set; } = true;
     public string Look { get; set; } = "system";          // system | light | dark
     public string Engine { get; set; } = Core.Engine.Standard;
     public string CustomEngine { get; set; } = "";

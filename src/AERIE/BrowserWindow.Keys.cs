@@ -59,6 +59,8 @@ sealed partial class BrowserWindow
                 case Key.H: _ = ToggleHiding(); return true;
                 case Key.U: ShowHidden(); return true;
                 case Key.S: ToggleSide(); return true;
+                case Key.D: ToggleBookmarkCurrent(); return true;
+                case Key.B: ShowBookmarks(); return true;
                 case Key.Tab: case Key.OemOpenBrackets: Step(-1); return true;
                 case Key.OemCloseBrackets: Step(1); return true;
             }
@@ -116,6 +118,7 @@ sealed partial class BrowserWindow
     public async void ApplySettings(bool shieldChanged = false)
     {
         if (Theme.Look != Settings.Look) Theme.Apply(Settings.Look);
+        bookmarksBuilt = -1;
         if (shieldChanged) await RefreshShield();
         SaveSettings();
         Render();

@@ -182,6 +182,8 @@ sealed class SettingsWindow : Plain
         Section("Appearance");
         Choice(null, new[] { ("system", "As Windows is"), ("light", "Light"), ("dark", "Dark") }, S.Look,
             v => { S.Look = v; browser.ApplySettings(); });
+        Add(SiteCard.Toggle("Show the bookmarks bar when there are bookmarks", S.BookmarksBar, true,
+            on => { S.BookmarksBar = on; browser.ApplySettings(); }));
 
         Section("AERIE");
         Choice("Words typed in the field go to", Engine.All.Select(e => (e.Id, e.Title)).ToArray(), S.Engine,

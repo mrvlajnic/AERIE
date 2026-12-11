@@ -364,14 +364,41 @@ sealed class HistoryPanel : Sheet
             Browser.History.Visits.Clear();
             Store.Save("history.json", Browser.History);
         });
+        var import = Ui.Pill("Import…", Import);
         DockPanel.SetDock(clear, Dock.Right);
+        DockPanel.SetDock(import, Dock.Right);
         head.Children.Add(clear);
+        head.Children.Add(import);
         head.Children.Add(Ui.Placeheld(box, "Search history"));
         p.Children.Add(head);
         list.Margin = new Thickness(6, 0, 6, 6);
         p.Children.Add(new ScrollViewer { Content = list, MaxHeight = 480, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Fill();
         return p;
+    }
+
+    void Import()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Import browser data",
+            Filter = "Browser data (History; places.sqlite)|History;places.sqlite|All files (*.*)|*.*",
+            CheckFileExists = true,
+        };
+        if (dialog.ShowDialog(Browser) != true) return;
+        try
+        {
+            bool firefox = Path.GetFileName(dialog.FileName).Equals("places.sqlite", StringComparison.OrdinalIgnoreCase);
+            var visits = firefox ? HistoryImport.Firefox(dialog.FileName) : HistoryImport.Chromium(dialog.FileName);
+            var bookmarks = firefox ? HistoryImport.FirefoxBookmarks(dialog.FileName) : new List<Bookmark>();
+            Browser.ImportBrowserData(visits, bookmarks);
+            Fill();
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(Browser, "Could not read that browser data:\n" + e.Message, "AERIE",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
     }
 
     void Fill()
@@ -396,6 +423,87 @@ sealed class HistoryPanel : Sheet
                 () => { Dismiss(); Browser.Open(visit.Url); }, forget));
         }
         if (list.Children.Count == 0) list.Children.Add(Switcher.Nothing(q.Length > 0 ? "Nothing by that name" : "Nothing yet"));
+    }
+}
+
+/// Ctrl+Shift+B: every bookmark, searchable, with an import button.
+sealed class BookmarksPanel : Sheet
+{
+    readonly TextBox box = Ui.Field("", 14);
+    readonly StackPanel list = new();
+
+    public BookmarksPanel(BrowserWindow owner) : base(owner, 560)
+    {
+        AutomationProperties.SetName(box, "Search bookmarks");
+        box.TextChanged += (_, _) => Fill();
+    }
+
+    protected override IInputElement Focused() => box;
+
+    protected override UIElement Build()
+    {
+        var p = new StackPanel();
+        var head = new DockPanel { Margin = new Thickness(14, 10, 14, 8) };
+        var import = Ui.Pill("Import…", Import);
+        DockPanel.SetDock(import, Dock.Right);
+        head.Children.Add(import);
+        head.Children.Add(Ui.Placeheld(box, "Search bookmarks"));
+        p.Children.Add(head);
+        list.Margin = new Thickness(6, 0, 6, 6);
+        p.Children.Add(new ScrollViewer { Content = list, MaxHeight = 480, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Fill();
+        return p;
+    }
+
+    void Import()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Import bookmarks",
+            Filter = "Bookmarks (*.json;*.html;*.htm;Bookmarks)|*.json;*.html;*.htm;Bookmarks|All files (*.*)|*.*",
+            CheckFileExists = true,
+        };
+        if (dialog.ShowDialog(Browser) != true) return;
+        try
+        {
+            var items = BookmarkImport.FromFile(File.ReadAllText(dialog.FileName));
+            Browser.ImportBookmarks(items);
+            Fill();
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(Browser, "Could not read those bookmarks:\n" + e.Message, "AERIE",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    void Fill()
+    {
+        list.Children.Clear();
+        var q = box.Text.Trim();
+        var items = Browser.Bookmarks.Items
+            .Where(b => q.Length == 0
+                || b.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || b.Url.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(b => b.Added)
+            .ToList();
+        foreach (var bookmark in items)
+        {
+            var remove = Ui.Button(Ui.Icon(Ui.Glyph.Close, 9), () =>
+            {
+                Browser.RemoveBookmark(bookmark.Url);
+                Fill();
+            }, "Remove bookmark", new Thickness(5));
+            list.Children.Add(ListRow(
+                Ui.Icon(Ui.Glyph.StarFilled, 12, Theme.Accent),
+                Bookmarks.TitleFor(bookmark.Url, bookmark.Title),
+                bookmark.Url,
+                false,
+                () => { Dismiss(); Browser.Open(bookmark.Url); },
+                remove));
+        }
+        if (list.Children.Count == 0)
+            list.Children.Add(Switcher.Nothing(q.Length > 0 ? "Nothing by that name" : "Nothing bookmarked yet"));
     }
 }
 

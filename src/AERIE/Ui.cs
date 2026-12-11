@@ -21,7 +21,7 @@ static class Ui
             Close = "", Settings = "", Puzzle = "", Lock = "", Warning = "",
             Speaker = "", Mute = "", Search = "", More = "", Pin = "",
             Private = "", Reader = "", Globe = "", History = "", Hide = "",
-            Left = "", Right = "", Sidebar = "";
+            Left = "", Right = "", Sidebar = "", Star = "\uE734", StarFilled = "\uE735";
     }
 
     public static TextBlock Text(string s, double size = 13, Brush? fg = null, FontWeight? weight = null)
