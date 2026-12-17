@@ -1,7 +1,8 @@
 # AERIE
 
-**Status: early development — a working prototype, not a daily driver.**
-The plan to 1.0 is in [docs/roadmap.md](docs/roadmap.md).
+**Status: AERIE 1.0.0 — unsigned release.**
+[Release notes](docs/release-1.0.0.md) · [changelog](CHANGELOG.md) ·
+[privacy](docs/privacy.md) · [roadmap](docs/roadmap.md)
 
 AERIE is a Windows-first browser built on Microsoft WebView2. It starts from
 **Search**, the open-source browser for macOS by
@@ -21,6 +22,15 @@ no majors, 3 informational notes and 1 accepted risk (unsigned releases).
 Section percentages show how much of each area is fixed. Tiles are coloured by
 severity and sized by impact; the full map is
 [docs/windows-port-audit.svg](docs/windows-port-audit.svg).*
+
+## Installing 1.0
+
+Download the assets from the [v1.0.0 release](https://github.com/mrvlajnic/AERIE/releases/tag/v1.0.0).
+The build is **unsigned**: Windows SmartScreen shows "Windows protected your PC" on
+first run; choose **More info → Run anyway**. Compare each file with
+`SHA256SUMS.txt` (`Get-FileHash .\AERIE-setup.exe -Algorithm SHA256` or
+`sha256sum -c SHA256SUMS.txt`). The release notes explain the installer,
+portable exe, standalone exe and portable zip.
 
 ## What works today
 
@@ -172,7 +182,8 @@ CI also runs a UIA startup smoke and the interaction suite in
 the tab switcher, a download through the Save dialog, a notification
 permission prompt, bookmarks (star, bar, manager, restart), private-tab
 isolation and session restore. `tools/session.ps1` restores 100 tabs, a pin and
-two spaces after a clean close and after a forced kill.
+two spaces after a clean close and after a forced kill. The release-gate soak is
+`tools/soak.ps1 -Exe out\AERIE.exe -Data <folder> -Minutes 30 -Tabs 20`.
 
 ## Troubleshooting
 

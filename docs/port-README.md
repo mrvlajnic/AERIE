@@ -47,9 +47,10 @@ Get the builds from the **Actions** tab (artifact `AERIE-windows`), or from Rele
 |---|---|---|
 | `AERIE-win-x64.exe` / `AERIE-win-arm64.exe` | ~3.8 MB | [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (Windows offers to install it the first time) |
 | `AERIE-win-x64-standalone.exe` / `…arm64-standalone.exe` | ~60 MB | nothing |
-| `AERIE-setup.exe` | ~2.5 MB | the .NET 8 Desktop Runtime; per-user install |
+| `AERIE-setup.exe` | ~3 MB | the .NET 8 Desktop Runtime; per-user install |
+| `AERIE-portable-win-x64.zip` | standalone + docs | nothing; unzip and run `AERIE-win-x64-standalone.exe` |
 
-The 1.0 builds are **unsigned**: Windows SmartScreen shows "More info → Run anyway" on first run. Verify the SHA-256 from the release notes.
+The 1.0 builds are **unsigned**: Windows SmartScreen shows "More info → Run anyway" on first run. Verify against `SHA256SUMS.txt` on the release page.
 
 The experimental WebKit build is no longer built or shipped; the source remains in the tree for a future experiment.
 

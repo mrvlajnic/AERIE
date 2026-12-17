@@ -112,8 +112,8 @@ check. Next: Phase 3 release work.
 - [ ] Release checklist: unsigned installer and portable zip, SHA-256 hashes,
       changelog, SmartScreen "More info → Run anyway" note, privacy statement.
       WebKit is not a release asset.
-- [ ] Regression gates: unit tests, UIA interaction and session suites, a
-      30-minute 20-tab soak, memory benchmark thresholds, empty `errors.log`.
+- [ ] Regression gates: unit tests, UIA interaction and session suites, memory
+      benchmark thresholds, and a 30-minute 20-tab soak (runs on tags).
 - [ ] Tag 1.0.0 and publish.
 
 **Exit:** 1.0 installs, updates by hand from the release notes, and uninstalls
