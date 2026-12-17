@@ -32,7 +32,9 @@ severity and sized by impact; the full map is
   `Bookmarks` JSON or an exported HTML file
 - Import history and bookmarks from Chrome, Edge and Firefox through the
   History panel
-- Chrome extensions through WebView2's extension support
+- Chrome extensions through WebView2's extension support, with a plain-language
+  permission sheet before install
+- A notify-only update check in Settings; nothing installs itself
 
 ## Known issues
 
@@ -51,7 +53,8 @@ The largest remaining items:
   permission prompt, bookmarks, private tabs, session restore). High contrast
   follows the Windows palette; a 200% scaling and screen-reader pass is still
   manual.
-- **Distribution** — a per-user installer is built; there is no auto-update yet.
+- **Distribution** — a per-user installer is built and Settings checks for a
+  newer release, but there is no auto-update yet.
 - **WebKit** — not built or shipped. The source remains, but the Playwright
   WinCairo build crashed with a native access violation on a real page;
   fixing that is a native-engine project, not a 1.0 task.
@@ -126,9 +129,10 @@ Fixed in this batch, each verified against the running build:
 - **Extension popups** — focused when they open, and a 300 ms grace stops the
   activation bounce from closing them immediately.
 - **CI and packaging** — releases wait for the memory benchmark, and every
-  build runs a UIA smoke plus an interaction suite: window, page title,
-  accessible buttons, the address field, shortcuts, downloads, a permission
-  prompt, bookmarks, private tabs, session restore and an empty `errors.log`.
+  build runs a UIA smoke plus interaction and session suites: window, page
+  title, accessible buttons, the address field, shortcuts, downloads, a
+  permission prompt, bookmarks, private tabs, session restore and an empty
+  `errors.log`.
 - **Lifecycle** — page-init failures are visible, links arriving during startup
   are queued, and DevTools are off in release unless enabled in settings.
 - **Accessibility** — every button, tab, pin and toggle is now Tab-reachable,
@@ -167,7 +171,8 @@ CI also runs a UIA startup smoke and the interaction suite in
 `tools/interaction.ps1`: the address field, Ctrl+L/T/W/K, Ctrl+Tab, F5, Find,
 the tab switcher, a download through the Save dialog, a notification
 permission prompt, bookmarks (star, bar, manager, restart), private-tab
-isolation and session restore.
+isolation and session restore. `tools/session.ps1` restores 100 tabs, a pin and
+two spaces after a clean close and after a forced kill.
 
 ## Troubleshooting
 

@@ -18,7 +18,8 @@ Signing and auto-update come after the product is worth updating.
 **Assumption:** one developer, part-time. WebView2 is the product engine;
 WebKit is an experiment with no feature work.
 
-**Status:** Phase 0 complete; Phase 1 in progress.
+**Status:** Phases 0–2 complete; Phase 3 (1.0 release) next. The manual
+200% scaling/screen-reader pass and the 30-minute soak remain release gates.
 
 ## Order of work
 
@@ -87,31 +88,32 @@ Remaining: the 200% scaling/screen-reader pass and the 30-minute soak.
 - [x] **Import history and Firefox.** Chrome/Edge History SQLite and Firefox
       `places.sqlite` (history and bookmarks). The database is copied to a temp
       file before reading; no password import.
-- [ ] **Extension permission review.** Install-time permission sheet, per-site
-      access, revoke, and plain-language "what this extension can see".
-      WebView2 only.
-- [ ] **Session robustness.** 100-tab restore, restore after a crash, pins and
-      spaces preserved.
-- [ ] **Update check, notify only.** A Settings button asks GitHub Releases
-      whether a newer version exists and opens the release page. It does not
-      download or install anything; silent unsigned updates are not safe.
+- [x] **Extension permission review.** Before install a sheet lists what the
+      manifest asks for in plain sentences and the sites it covers; Settings ›
+      Extensions shows it again with Enable and Remove (revoke). Chromium's
+      extension host still decides runtime site access from the manifest.
+- [x] **Session robustness.** `tools/session.ps1` restores a session with 100
+      tabs, a pin and two spaces, survives a forced kill, and keeps the pin,
+      spaces and selection after a clean close.
+- [x] **Update check, notify only.** Settings › Check for Updates asks GitHub
+      for the latest release tag and opens the release page (or says no release
+      exists). Nothing is downloaded or installed.
 
 **Exit:** bookmarks survive a restart; import produces the right counts; a
 100-tab session restores; extension permissions are visible and revocable.
 
-**Progress (2026-12-11):** bookmarks and all three browser import paths are in
-(Chromium bookmarks JSON/HTML, Chrome/Edge history, Firefox history and
-bookmarks), with unit and interaction coverage; the download URL now stays on
-the page rather than the file. Remaining: extension permissions, session
-robustness and the update check.
+**Progress (2026-12-17):** Phase 2 is complete: bookmarks, Chromium/HTML and
+Chrome/Edge/Firefox import, the extension permission sheet with review,
+disable and remove, the 100-tab/crash session suite, and the notify-only update
+check. Next: Phase 3 release work.
 
 ## Phase 3 — 1.0 release (2 weeks)
 
 - [ ] Release checklist: unsigned installer and portable zip, SHA-256 hashes,
       changelog, SmartScreen "More info → Run anyway" note, privacy statement.
       WebKit is not a release asset.
-- [ ] Regression gates: unit tests, UIA suite, a 30-minute 20-tab soak, memory
-      benchmark thresholds, empty `errors.log`.
+- [ ] Regression gates: unit tests, UIA interaction and session suites, a
+      30-minute 20-tab soak, memory benchmark thresholds, empty `errors.log`.
 - [ ] Tag 1.0.0 and publish.
 
 **Exit:** 1.0 installs, updates by hand from the release notes, and uninstalls
@@ -150,12 +152,15 @@ cleanly on a fresh Windows VM.
 - Password import.
 - Extension work beyond what WebView2 provides.
 
-If the schedule slips, cut import to 1.1 first. Do not cut stability or tests.
+If the schedule slips, postpone the tag rather than cutting the manual
+accessibility pass, the soak or the import tests.
 
 ## Next five tasks
 
-1. Timebox the WebKit crash; stop building the binary if it is not fixed.
-2. Extend the interaction suite to downloads and permission prompts.
-3. Finish the accessibility sweep.
-4. Add bookmarks.
-5. Add import and merge.
+1. Run the first release checklist: unsigned installer, portable zip and
+   SHA-256 hashes; confirm the installer carries only the WebView2 build.
+2. Finish the manual 200% scaling and screen-reader pass.
+3. Run the 30-minute soak with 20 tabs and record the result.
+4. Write release notes, the SmartScreen note and the privacy statement.
+5. Tag 1.0.0 and publish, then hand-test install, update-by-hand and uninstall
+   on a fresh Windows VM.

@@ -640,9 +640,10 @@ sealed class ExtensionsMenu : Sheet
         var here = Browser.Current?.Url ?? "";
         if (Browser.Engine.Extensions.Enabled && Crx.IdFrom(here) != null && !here.EndsWith("chromewebstore.google.com/"))
         {
-            var add = Ui.Pill("Add This Extension to Search", async () =>
+            var add = Ui.Pill("Add This Extension to AERIE", async () =>
             {
                 try { var name = await Browser.Engine.Extensions.InstallFromStore(here); Browser.Toast("Added " + name); }
+                catch (OperationCanceledException) { }
                 catch (Exception e) { Browser.Toast(e.Message); }
                 Dismiss();
             }, filled: true);

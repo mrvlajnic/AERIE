@@ -50,6 +50,12 @@ jobs:
           $data = Join-Path $env:RUNNER_TEMP "interaction"
           ./tools/interaction.ps1 -Exe "out/win-x64/AERIE-win-x64.exe" -Data $data
 
+      - name: Session tests
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP "session"
+          ./tools/session.ps1 -Exe "out/win-x64/AERIE-win-x64.exe" -Data $data
+
       - name: Sign executables (optional)
         shell: pwsh
         run: |

@@ -484,6 +484,15 @@ try
     if ($bad.Count -gt 0) { throw "buttons without an accessible name: $($bad -join ', ')" }
     Write-Host "  all buttons named"
 
+    Write-Host "settings opens and closes"
+    Send-Shortcut $browser "^,"
+    Find-Element $browser ([System.Windows.Automation.ControlType]::Window) "Settings" 15 | Out-Null
+    Start-Sleep -Milliseconds 400
+    [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+    Wait-Gone $browser "Settings" | Out-Null
+    Start-Sleep -Milliseconds 300
+    Write-Host "  settings drew"
+
     Write-Host "closing and checking what was saved"
     Stop-Clean $browser
     $browser = $null
@@ -522,7 +531,7 @@ try
         if ($text.Trim().Length -gt 0) { throw "errors.log is not empty:`n$text" }
     }
 
-    "interaction OK: shortcuts, tabs, find, downloads, permissions, bookmarks, accessibility, private isolation, restore"
+    "interaction OK: shortcuts, tabs, find, downloads, permissions, bookmarks, settings, accessibility, private isolation, restore"
 }
 finally
 {

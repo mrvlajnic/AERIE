@@ -103,17 +103,21 @@ AERIE is built to use as little RAM as it can, whichever engine draws the pages.
 | Passwords | ✓ saved by WebView2, encrypted with your Windows account (not Windows Hello-gated) | |
 | Light, dark, or as the system is | ✓ | |
 | Default browser | ✓ Settings › This PC | |
+| Notify-only update check | ✓ Settings › Check for Updates (opens the release page) | |
 | Rename, duplicate, mute, drag to reorder, middle-click to close | ✓ | |
 | Find, print, zoom | the engine's own dialog | Ctrl+F, Ctrl+P, Ctrl+ + / − / 0 |
 
-**Not ported yet:** Split View, Sync, automatic updates, password import, the
-AI features, passkeys via Windows Hello, Translate, site styles, and the many
-smaller features in the Mac app's 117k lines. Extension popups open in a small
-window rather than anchored to a toolbar button.
+**Not ported yet:** Split View, Sync, automatic updates (Settings has a
+notify-only update check), password import, the AI features, passkeys via
+Windows Hello, Translate, site styles, and the many smaller features in the Mac
+app's 117k lines. Extension popups open in a small window rather than anchored
+to a toolbar button.
 
 ## Chrome extensions
 
 Open an extension's page in the Chrome Web Store, then use the puzzle button › *Add This Extension*. Or paste the link in Settings › Extensions, or load an unpacked folder.
+
+Before an extension is added, AERIE reads its manifest and shows a permission sheet: plain-language capabilities and the sites the extension asks to read or change. Settings › Extensions shows the same sheet again, an Enable toggle and Remove to revoke it.
 
 - **On WebView2,** extensions run in Edge's own extension support.
 - **On WebKit,** extension support is **disabled** in the current build: its page-world bridge let any page act as an installed extension. The notes below describe the implementation, kept for a possible re-enable. AERIE's own extension engine stands in for Safari's:

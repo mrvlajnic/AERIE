@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using AERIE.Core;
+using AERIE.Core.Extensions;
 
 namespace AERIE;
 
@@ -522,7 +523,7 @@ sealed class WebView2Extensions : IExtensionHost
     public string About => "Chrome extensions run in the engine's own extension support. Paste a Chrome Web Store link, or load a folder you are building.";
 
     public IReadOnlyList<ExtensionInfo> All => installed.Items
-        .Select(e => new ExtensionInfo(e.StoreId ?? e.Name, e.Name, e.Folder, e.StoreId, Crx.Popup(e.Folder) != null, true)).ToList();
+        .Select(e => new ExtensionInfo(e.StoreId ?? e.Name, e.Name, e.Folder, e.StoreId, Crx.Popup(e.Folder) != null, e.Enabled)).ToList();
 
     internal async Task Sync(CoreWebView2Profile profile)
     {
@@ -530,8 +531,18 @@ sealed class WebView2Extensions : IExtensionHost
         {
             var have = await profile.GetBrowserExtensionsAsync();
             foreach (var ext in installed.Items.ToList())
-                if (Directory.Exists(ext.Folder) && !have.Any(h => h.Name == ext.Name))
-                    try { await profile.AddBrowserExtensionAsync(ext.Folder); } catch { }
+            {
+                if (!Directory.Exists(ext.Folder)) continue;
+                var found = have.FirstOrDefault(h => h.Name == ext.Name);
+                if (found == null)
+                {
+                    if (ext.Enabled) try { await profile.AddBrowserExtensionAsync(ext.Folder); } catch { }
+                }
+                else
+                {
+                    try { await found.EnableAsync(ext.Enabled); } catch { }
+                }
+            }
         }
         catch { }
     }
@@ -544,13 +555,23 @@ sealed class WebView2Extensions : IExtensionHost
         var folder = Path.Combine(Store.Folder, "Extensions", id);
         // Verify the CRX3 signature and id before anything is written.
         await Task.Run(() => Crx.Install(bytes, folder, id));
-        return await AddFolder(folder, id);
+        try { return await AddFolder(folder, id); }
+        catch (OperationCanceledException)
+        {
+            // The user declined the permission sheet: do not leave the package behind.
+            try { Directory.Delete(folder, true); } catch { }
+            throw;
+        }
     }
 
     public Task<string> AddFolder(string folder) => AddFolder(folder, null);
 
     async Task<string> AddFolder(string folder, string? storeId)
     {
+        var manifest = Manifest.Load(folder);
+        var owner = ExtensionPrompt.ActiveOwner(engine.Browser);
+        if (!ExtensionPrompt.Confirm(owner, folder, manifest.Name))
+            throw new OperationCanceledException();
         string? name = null;
         foreach (var p in engine.Profiles)
         {
@@ -577,6 +598,8 @@ sealed class WebView2Extensions : IExtensionHost
 
     public async Task Enable(ExtensionInfo info, bool on)
     {
+        foreach (var item in installed.Items.Where(i => i.Name == info.Name)) item.Enabled = on;
+        Store.Save("extensions.json", installed);
         foreach (var p in engine.Profiles)
             foreach (var e in await p.GetBrowserExtensionsAsync())
                 if (e.Name == info.Name) await e.EnableAsync(on);
