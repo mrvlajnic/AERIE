@@ -18,8 +18,11 @@ Signing and auto-update come after the product is worth updating.
 **Assumption:** one developer, part-time. WebView2 is the product engine;
 WebKit is an experiment with no feature work.
 
-**Status:** Phases 0–2 complete; Phase 3 (1.0 release) next. The manual
-200% scaling/screen-reader pass and the 30-minute soak remain release gates.
+**Status:** AERIE 1.0.0 released (unsigned) on 2026-12-17. CI passed the build,
+memory benchmark, interaction/session suites, the 30-minute soak and the
+release job. The manual 200% scaling/screen-reader pass and the fresh-VM
+install/uninstall hand-test were not done before 1.0.0 and stay open;
+screen-reader live announcements are a documented known limitation.
 
 ## Order of work
 
@@ -107,17 +110,20 @@ Chrome/Edge/Firefox import, the extension permission sheet with review,
 disable and remove, the 100-tab/crash session suite, and the notify-only update
 check. Next: Phase 3 release work.
 
-## Phase 3 — 1.0 release (2 weeks)
+## Phase 3 — 1.0 release (done 2026-12-17)
 
-- [ ] Release checklist: unsigned installer and portable zip, SHA-256 hashes,
+- [x] Release checklist: unsigned installer and portable zip, SHA-256 hashes,
       changelog, SmartScreen "More info → Run anyway" note, privacy statement.
       WebKit is not a release asset.
-- [ ] Regression gates: unit tests, UIA interaction and session suites, memory
-      benchmark thresholds, and a 30-minute 20-tab soak (runs on tags).
-- [ ] Tag 1.0.0 and publish.
+- [x] Regression gates: 122 unit tests, UIA interaction and session suites,
+      memory benchmark thresholds, and the 30-minute 20-tab soak all passed in
+      the `v1.0.0` CI run; `errors.log` stayed empty.
+- [x] Tag 1.0.0 and publish — assets, `SHA256SUMS.txt` and curated release
+      notes are on the GitHub release.
 
-**Exit:** 1.0 installs, updates by hand from the release notes, and uninstalls
-cleanly on a fresh Windows VM.
+**Exit:** 1.0 is published. A hand-test of install, update-by-hand and
+uninstall on a fresh Windows VM, and the manual 200% scaling/screen-reader
+pass, remain open follow-ups.
 
 ## Phase 4 — After 1.0
 
@@ -157,10 +163,10 @@ accessibility pass, the soak or the import tests.
 
 ## Next five tasks
 
-1. Run the first release checklist: unsigned installer, portable zip and
-   SHA-256 hashes; confirm the installer carries only the WebView2 build.
-2. Finish the manual 200% scaling and screen-reader pass.
-3. Run the 30-minute soak with 20 tabs and record the result.
-4. Write release notes, the SmartScreen note and the privacy statement.
-5. Tag 1.0.0 and publish, then hand-test install, update-by-hand and uninstall
-   on a fresh Windows VM.
+1. Hand-test install, update-by-hand and uninstall on a fresh Windows VM.
+2. Finish the manual 200% scaling and screen-reader pass; consider live
+   announcements for tab/page changes.
+3. Evaluate code signing (SignPath Foundation, Certum, Azure Trusted Signing),
+   then auto-update.
+4. Collect 1.0 feedback and plan 1.0.1/1.1 fixes.
+5. Re-evaluate WebKit or archive the experiment.
